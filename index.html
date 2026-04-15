@@ -1111,10 +1111,19 @@ const API_BASE = '/backend';
 marked.setOptions({ breaks: true, gfm: true });
 
 const renderer = new marked.Renderer();
-renderer.code = ({ text, lang }) => {
+renderer.code = function(codeOrObj, langArg) {
+  // Handle both marked APIs: positional (code, lang, escaped) and object ({ text, lang })
+  let text, lang;
+  if (typeof codeOrObj === 'string') {
+    text = codeOrObj;
+    lang = langArg || '';
+  } else {
+    text = codeOrObj?.text ?? codeOrObj?.code ?? '';
+    lang = codeOrObj?.lang ?? '';
+  }
+  if (!text) return '<pre><code></code></pre>';
   const language = lang && hljs.getLanguage(lang) ? lang : 'plaintext';
   const highlighted = hljs.highlight(text, { language }).value;
-  // Store code in a map, referenced by a generated key
   const key = 'code_' + Math.random().toString(36).slice(2);
   codeBlockMap[key] = text;
   return `<div class="code-block-wrap"><button class="code-copy-btn" data-codekey="${key}">Copy</button><pre><code class="hljs language-${language}">${highlighted}</code></pre></div>`;
@@ -1125,9 +1134,17 @@ marked.use({ renderer });
 const codeBlockMap = {};
 
 function renderMarkdown(text) {
-  return DOMPurify.sanitize(marked.parse(text || ''), {
-    ADD_ATTR: ['data-codekey'],
-  });
+  try {
+    return DOMPurify.sanitize(marked.parse(text || ''), {
+      ADD_ATTR: ['data-codekey'],
+    });
+  } catch (e) {
+    console.warn('[renderMarkdown] error:', e.message);
+    // Fallback: escape HTML and return as plain text
+    const div = document.createElement('div');
+    div.textContent = text || '';
+    return div.innerHTML;
+  }
 }
 
 // Attach copy button listeners after innerHTML is set
@@ -1356,8 +1373,12 @@ async function sendMessage(content, imageDataUrl) {
       });
     }
 
-    const res = await fetch(url, { method: 'POST', headers, body });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 60000); // 60s timeout
+
+    const res = await fetch(url, { method: 'POST', headers, body, signal: controller.signal });
     if (!res.ok) {
+      clearTimeout(timeoutId);
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || `Server error ${res.status}`);
     }
@@ -1423,11 +1444,13 @@ async function sendMessage(content, imageDataUrl) {
               searchIndicatorEl = null;
             }
             aMsg.content += chunk;
-            updateStreamingMessage(aMsg.content);
+            try { updateStreamingMessage(aMsg.content); } catch(e) { console.warn('[stream render]', e.message); }
           }
         } catch { /* skip bad chunk */ }
       }
     }
+
+    clearTimeout(timeoutId);
 
     // Ensure indicator is gone
     if (searchIndicatorEl) { hideSearchIndicator(searchIndicatorEl); searchIndicatorEl = null; }
@@ -1447,7 +1470,8 @@ async function sendMessage(content, imageDataUrl) {
     }
 
   } catch (err) {
-    aMsg.content   = `⚠ Error: ${err.message}`;
+    const errMsg = err.name === 'AbortError' ? 'Request timed out. Please try again.' : err.message;
+    aMsg.content   = `⚠ Error: ${errMsg}`;
     aMsg._streaming = false;
   }
 
