@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ciribra Admin</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d0f14;
+      --surface:   #161922;
+      --surface2:  #1e2230;
+      --border:    #2a2f3e;
+      --accent:    #6c63ff;
+      --accent2:   #a78bfa;
+      --text:      #e8eaf0;
+      --text-muted:#8b92a8;
+      --danger:    #ef4444;
+      --success:   #22c55e;
+      --warning:   #f59e0b;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* ── LOGIN SCREEN ── */
+    #login-screen {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 1rem;
+    }
+
+    .login-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2.5rem 2rem;
+      width: 100%;
+      max-width: 380px;
+      text-align: center;
+    }
+
+    .login-card .logo {
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 0.25rem;
+    }
+
+    .login-card .subtitle {
+      color: var(--text-muted);
+      font-size: 0.875rem;
+      margin-bottom: 2rem;
+    }
+
+    .login-card input {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 0.75rem 1rem;
+      font-size: 1rem;
+      outline: none;
+      margin-bottom: 1rem;
+      transition: border-color 0.2s;
+    }
+
+    .login-card input:focus { border-color: var(--accent); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.65rem 1.25rem;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--text); }
+    .btn-danger { background: var(--danger); color: #fff; }
+
+    .btn-full { width: 100%; justify-content: center; }
+
+    #login-error {
+      color: var(--danger);
+      font-size: 0.85rem;
+      margin-top: 0.5rem;
+      min-height: 1.2em;
+    }
+
+    /* ── MAIN APP ── */
+    #app { display: none; }
+
+    /* Header */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0.875rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    header .logo {
+      font-size: 1.25rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    header .badge {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+    }
+
+    /* Layout */
+    .layout {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      min-height: calc(100vh - 57px);
+    }
+
+    @media (max-width: 700px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .sidebar.open { display: block; }
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 1rem 0;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.65rem 1.25rem;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      transition: background 0.15s, color 0.15s;
+      border-left: 3px solid transparent;
+    }
+
+    .nav-item:hover { background: var(--surface2); color: var(--text); }
+    .nav-item.active { background: var(--surface2); color: var(--accent2); border-left-color: var(--accent); }
+
+    /* Main content */
+    .main { padding: 1.5rem; overflow-x: hidden; }
+
+    /* Section heading */
+    .section-title {
+      font-size: 1.125rem;
+      font-weight: 600;
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    /* Stats cards */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+
+    .stat-card .label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+
+    .stat-card .value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent2);
+    }
+
+    /* Tables */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+
+    th {
+      text-align: left;
+      padding: 0.75rem 1rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    th:hover { color: var(--text); }
+
+    th .sort-icon { margin-left: 0.25rem; opacity: 0.5; }
+    th.sorted .sort-icon { opacity: 1; color: var(--accent2); }
+
+    td {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    tbody tr { transition: background 0.15s; }
+    tbody tr:hover { background: var(--surface2); }
+    tbody tr.clickable { cursor: pointer; }
+
+    .pill {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .pill-purple { background: rgba(108,99,255,0.2); color: var(--accent2); }
+    .pill-green  { background: rgba(34,197,94,0.15); color: var(--success); }
+
+    /* Detail panels */
+    .detail-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .detail-panel h3 { font-size: 1rem; font-weight: 600; margin-bottom: 1rem; }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .meta-item .key {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .meta-item .val { font-size: 0.9rem; margin-top: 0.15rem; word-break: break-all; }
+
+    /* Memory tags */
+    .memory-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .memory-tag {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.4rem 0.75rem;
+      font-size: 0.8rem;
+    }
+    .memory-tag .mkey { color: var(--accent2); font-weight: 600; margin-right: 0.35rem; }
+
+    /* Chat transcript */
+    .transcript { display: flex; flex-direction: column; gap: 0.75rem; }
+
+    .msg {
+      max-width: 80%;
+      padding: 0.65rem 0.9rem;
+      border-radius: 12px;
+      font-size: 0.875rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg-user {
+      align-self: flex-end;
+      background: rgba(108,99,255,0.25);
+      border: 1px solid rgba(108,99,255,0.4);
+    }
+    .msg-assistant {
+      align-self: flex-start;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+    }
+    .msg-time { font-size: 0.7rem; color: var(--text-muted); margin-top: 0.25rem; }
+
+    /* Breadcrumb */
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+    .breadcrumb a {
+      color: var(--accent2);
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .breadcrumb a:hover { text-decoration: underline; }
+    .breadcrumb .sep { opacity: 0.4; }
+
+    /* Loader */
+    .loader {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      gap: 0.5rem;
+    }
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Empty state */
+    .empty { text-align: center; padding: 2.5rem; color: var(--text-muted); font-size: 0.9rem; }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem 1.25rem;
+      font-size: 0.875rem;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.25s, transform 0.25s;
+      pointer-events: none;
+      z-index: 999;
+      max-width: 300px;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Back button area */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── LOGIN ── -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="logo">Ciribra</div>
+    <div class="subtitle">Admin Panel</div>
+    <input type="password" id="admin-pw" placeholder="Admin password" autocomplete="current-password" />
+    <button class="btn btn-primary btn-full" onclick="doLogin()">Sign In</button>
+    <div id="login-error"></div>
+  </div>
+</div>
+
+<!-- ── APP ── -->
+<div id="app">
+  <header>
+    <div class="logo">Ciribra Admin</div>
+    <div style="display:flex;gap:0.75rem;align-items:center;">
+      <span class="badge" id="header-badge">Dashboard</span>
+      <button class="btn btn-ghost" onclick="logout()" style="padding:0.4rem 0.8rem;font-size:0.8rem;">Sign out</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar">
+      <div class="nav-item active" data-view="dashboard" onclick="nav('dashboard', this)">
+        <span>📊</span> Dashboard
+      </div>
+      <div class="nav-item" data-view="users" onclick="nav('users', this)">
+        <span>👥</span> Users
+      </div>
+    </nav>
+
+    <main class="main" id="main-content">
+      <div class="loader"><div class="spinner"></div> Loading…</div>
+    </main>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  const ADMIN_KEY = 'CiribraAdmin2026#';
+  let authed = false;
+  let currentView = 'dashboard';
+
+  // ── Auth ──────────────────────────────────────────────────────────────────
+
+  function doLogin() {
+    const pw = document.getElementById('admin-pw').value;
+    if (pw === ADMIN_KEY) {
+      authed = true;
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      nav('dashboard');
+    } else {
+      document.getElementById('login-error').textContent = 'Incorrect password.';
+    }
+  }
+
+  document.getElementById('admin-pw').addEventListener('keydown', e => {
+    if (e.key === 'Enter') doLogin();
+  });
+
+  function logout() {
+    authed = false;
+    document.getElementById('login-screen').style.display = 'flex';
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('admin-pw').value = '';
+    document.getElementById('login-error').textContent = '';
+  }
+
+  // ── API helper ────────────────────────────────────────────────────────────
+
+  async function api(path) {
+    const res = await fetch(path, {
+      headers: { 'X-Admin-Key': ADMIN_KEY },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  // ── Navigation ────────────────────────────────────────────────────────────
+
+  function nav(view, el) {
+    currentView = view;
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    if (el) el.classList.add('active');
+    else {
+      const target = document.querySelector(`[data-view="${view}"]`);
+      if (target) target.classList.add('active');
+    }
+    document.getElementById('header-badge').textContent =
+      view === 'dashboard' ? 'Dashboard' : 'Users';
+
+    if (view === 'dashboard') loadDashboard();
+    else if (view === 'users') loadUsers();
+  }
+
+  function setContent(html) {
+    document.getElementById('main-content').innerHTML = html;
+  }
+
+  function showLoader() {
+    setContent('<div class="loader"><div class="spinner"></div> Loading…</div>');
+  }
+
+  // ── Toast ─────────────────────────────────────────────────────────────────
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2500);
+  }
+
+  // ── Format helpers ────────────────────────────────────────────────────────
+
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  }
+
+  function fmtDateTime(iso) {
+    if (!iso) return '—';
+    return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function esc(str) {
+    return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Dashboard ─────────────────────────────────────────────────────────────
+
+  async function loadDashboard() {
+    showLoader();
+    try {
+      const data = await api('/backend/admin/stats');
+      setContent(`
+        <div class="section-title">📊 Overview</div>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="label">Total Users</div>
+            <div class="value">${data.totalUsers.toLocaleString()}</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Conversations</div>
+            <div class="value">${data.totalConversations.toLocaleString()}</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Messages</div>
+            <div class="value">${data.totalMessages.toLocaleString()}</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Active (7d)</div>
+            <div class="value">${data.activeUsers7d.toLocaleString()}</div>
+          </div>
+        </div>
+        <div style="margin-top:1rem;">
+          <button class="btn btn-primary" onclick="nav('users')">View All Users →</button>
+        </div>
+      `);
+    } catch (err) {
+      setContent(`<div class="empty">Failed to load stats: ${esc(err.message)}</div>`);
+    }
+  }
+
+  // ── Users List ────────────────────────────────────────────────────────────
+
+  let usersData = [];
+  let sortKey = 'created_at';
+  let sortDir = -1;
+
+  async function loadUsers() {
+    showLoader();
+    try {
+      const data = await api('/backend/admin/users');
+      usersData = data.users;
+      renderUsersTable();
+    } catch (err) {
+      setContent(`<div class="empty">Failed to load users: ${esc(err.message)}</div>`);
+    }
+  }
+
+  function sortUsers(key) {
+    if (sortKey === key) sortDir *= -1;
+    else { sortKey = key; sortDir = 1; }
+    renderUsersTable();
+  }
+
+  function renderUsersTable() {
+    const sorted = [...usersData].sort((a, b) => {
+      let av = a[sortKey] ?? '';
+      let bv = b[sortKey] ?? '';
+      if (typeof av === 'number') return (av - bv) * sortDir;
+      return String(av).localeCompare(String(bv)) * sortDir;
+    });
+
+    const si = (key) => `<span class="sort-icon">${sortKey === key ? (sortDir === 1 ? '▲' : '▼') : '⇅'}</span>`;
+    const sc = (key) => sortKey === key ? 'sorted' : '';
+
+    const rows = sorted.map(u => `
+      <tr class="clickable" onclick="loadUserDetail('${esc(u.id)}', '${esc(u.email)}')">
+        <td>${esc(u.email)}</td>
+        <td>${esc(u.display_name || '—')}</td>
+        <td>${fmtDate(u.created_at)}</td>
+        <td><span class="pill pill-purple">${u.conversation_count}</span></td>
+        <td><span class="pill pill-green">${u.message_count}</span></td>
+      </tr>
+    `).join('');
+
+    const html = `
+      <div class="section-title">👥 Users <span style="font-size:0.8rem;color:var(--text-muted);font-weight:400;">(${usersData.length})</span></div>
+      ${usersData.length === 0 ? '<div class="empty">No users yet.</div>' : `
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="${sc('email')}" onclick="sortUsers('email')">Email ${si('email')}</th>
+              <th class="${sc('display_name')}" onclick="sortUsers('display_name')">Name ${si('display_name')}</th>
+              <th class="${sc('created_at')}" onclick="sortUsers('created_at')">Joined ${si('created_at')}</th>
+              <th class="${sc('conversation_count')}" onclick="sortUsers('conversation_count')">Chats ${si('conversation_count')}</th>
+              <th class="${sc('message_count')}" onclick="sortUsers('message_count')">Messages ${si('message_count')}</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      `}
+    `;
+    setContent(html);
+  }
+
+  // ── User Detail ───────────────────────────────────────────────────────────
+
+  async function loadUserDetail(userId, emailHint) {
+    showLoader();
+    try {
+      const data = await api(`/backend/admin/users/${userId}`);
+      const u = data.user;
+      const convs = data.conversations;
+      const mems = data.memories;
+
+      const memHtml = mems.length === 0
+        ? '<div class="empty" style="padding:0.5rem;">No memories stored.</div>'
+        : `<div class="memory-list">${mems.map(m =>
+            `<div class="memory-tag"><span class="mkey">${esc(m.key)}:</span>${esc(m.content)}</div>`
+          ).join('')}</div>`;
+
+      const convRows = convs.map(c => `
+        <tr class="clickable" onclick="loadChatDetail('${esc(u.id)}', '${esc(c.id)}', '${esc(c.title)}', '${esc(u.email)}')">
+          <td>${esc(c.title)}</td>
+          <td>${fmtDateTime(c.created_at)}</td>
+          <td>${fmtDateTime(c.updated_at)}</td>
+          <td><span class="pill pill-green">${c.message_count}</span></td>
+        </tr>
+      `).join('');
+
+      const html = `
+        <div class="breadcrumb">
+          <a onclick="nav('users')">Users</a>
+          <span class="sep">›</span>
+          <span>${esc(u.email)}</span>
+        </div>
+
+        <div class="detail-panel">
+          <h3>👤 Profile</h3>
+          <div class="meta-grid">
+            <div class="meta-item"><div class="key">Email</div><div class="val">${esc(u.email)}</div></div>
+            <div class="meta-item"><div class="key">Display Name</div><div class="val">${esc(u.display_name || '—')}</div></div>
+            <div class="meta-item"><div class="key">User ID</div><div class="val" style="font-size:0.75rem;">${esc(u.id)}</div></div>
+            <div class="meta-item"><div class="key">Joined</div><div class="val">${fmtDate(u.created_at)}</div></div>
+            <div class="meta-item"><div class="key">Last Updated</div><div class="val">${fmtDate(u.updated_at)}</div></div>
+          </div>
+        </div>
+
+        <div class="detail-panel">
+          <h3>🧠 Memories</h3>
+          ${memHtml}
+        </div>
+
+        <div class="section-title" style="margin-bottom:0.75rem;">💬 Conversations (${convs.length})</div>
+        ${convs.length === 0 ? '<div class="empty">No conversations yet.</div>' : `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Started</th>
+                <th>Last Active</th>
+                <th>Messages</th>
+              </tr>
+            </thead>
+            <tbody>${convRows}</tbody>
+          </table>
+        </div>
+        `}
+      `;
+      setContent(html);
+    } catch (err) {
+      setContent(`<div class="empty">Failed to load user: ${esc(err.message)}</div>`);
+    }
+  }
+
+  // ── Chat Detail ───────────────────────────────────────────────────────────
+
+  async function loadChatDetail(userId, convId, convTitle, userEmail) {
+    showLoader();
+    try {
+      const data = await api(`/backend/admin/users/${userId}/chats/${convId}`);
+      const msgs = data.messages;
+
+      const transcript = msgs.length === 0
+        ? '<div class="empty">No messages.</div>'
+        : `<div class="transcript">${msgs.map(m => `
+            <div>
+              <div class="msg msg-${esc(m.role)}">${esc(m.content)}</div>
+              <div class="msg-time" style="text-align:${m.role === 'user' ? 'right' : 'left'}">
+                ${m.role === 'user' ? '👤 User' : '🤖 Ciribra'} · ${fmtDateTime(m.created_at)}
+              </div>
+            </div>
+          `).join('')}</div>`;
+
+      const html = `
+        <div class="breadcrumb">
+          <a onclick="nav('users')">Users</a>
+          <span class="sep">›</span>
+          <a onclick="loadUserDetail('${esc(userId)}', '${esc(userEmail)}')">${esc(userEmail)}</a>
+          <span class="sep">›</span>
+          <span>${esc(convTitle)}</span>
+        </div>
+
+        <div class="detail-panel">
+          <h3>💬 ${esc(convTitle)}</h3>
+          <div class="meta-grid" style="margin-bottom:1rem;">
+            <div class="meta-item"><div class="key">Messages</div><div class="val">${msgs.length}</div></div>
+            <div class="meta-item"><div class="key">Started</div><div class="val">${fmtDateTime(data.conversation.created_at)}</div></div>
+            <div class="meta-item"><div class="key">Last Active</div><div class="val">${fmtDateTime(data.conversation.updated_at)}</div></div>
+          </div>
+          ${transcript}
+        </div>
+      `;
+      setContent(html);
+    } catch (err) {
+      setContent(`<div class="empty">Failed to load chat: ${esc(err.message)}</div>`);
+    }
+  }
+</script>
+</body>
+</html>

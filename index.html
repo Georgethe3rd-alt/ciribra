@@ -1,0 +1,2143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ciribra AI</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%23000'/><text x='16' y='22' text-anchor='middle' font-size='18' font-family='system-ui' fill='white'>C</text></svg>" />
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- Markdown + sanitization -->
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.5/dist/purify.min.js"></script>
+  <!-- Code highlighting -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css" />
+  <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+  <style>
+    /* ─── Reset & Base ──────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --sidebar-bg:     #1a1a1a;
+      --sidebar-w:      260px;
+      --accent:         #10a37f;
+      --accent-hover:   #0e8f6e;
+      --text-primary:   #0d0d0d;
+      --text-secondary: #6e6e80;
+      --border:         #e5e5e5;
+      --user-msg-bg:    #f7f7f8;
+      --radius:         10px;
+      --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    }
+
+    html, body { height: 100%; overflow: hidden; }
+
+    body {
+      font-family: var(--font);
+      color: var(--text-primary);
+      background: #fff;
+      display: flex;
+    }
+
+    button {
+      font-family: var(--font);
+      cursor: pointer;
+      border: none;
+      outline: none;
+    }
+
+    input, textarea {
+      font-family: var(--font);
+      outline: none;
+    }
+
+    /* ─── Sidebar ───────────────────────────────────────────────────────────── */
+    #sidebar {
+      width: var(--sidebar-w);
+      min-width: var(--sidebar-w);
+      background: var(--sidebar-bg);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      transition: transform .25s ease;
+      position: relative;
+      z-index: 10;
+    }
+
+    .sidebar-header {
+      padding: 12px 10px 6px;
+    }
+
+    #new-chat-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: transparent;
+      color: #fff;
+      border: 1px solid #3a3a3a;
+      border-radius: var(--radius);
+      font-size: 14px;
+      transition: background .15s;
+    }
+    #new-chat-btn:hover { background: #2a2a2a; }
+    #new-chat-btn svg { flex-shrink: 0; }
+
+    .sidebar-section-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      padding: 14px 16px 6px;
+    }
+
+    #conversation-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 8px;
+    }
+
+    #conversation-list::-webkit-scrollbar { width: 4px; }
+    #conversation-list::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 4px; }
+
+    .conv-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      color: #ccc;
+      font-size: 13.5px;
+      line-height: 1.3;
+      transition: background .12s;
+      position: relative;
+      min-height: 36px;
+    }
+    .conv-item:hover { background: #2a2a2a; color: #fff; }
+    .conv-item.active { background: #2d2d2d; color: #fff; }
+
+    .conv-item:hover .conv-actions,
+    .conv-item.active .conv-actions {
+      opacity: 1;
+    }
+
+    .conv-title {
+      flex: 1;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .conv-actions {
+      display: flex;
+      gap: 2px;
+      opacity: 0;
+      transition: opacity .15s;
+      flex-shrink: 0;
+    }
+
+    .conv-actions button {
+      background: transparent;
+      color: #aaa;
+      padding: 3px 5px;
+      border-radius: 5px;
+      font-size: 13px;
+      transition: color .12s, background .12s;
+    }
+    .conv-actions button:hover { color: #fff; background: #444; }
+
+    /* sidebar footer */
+    .sidebar-footer {
+      padding: 12px;
+      border-top: 1px solid #2a2a2a;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 6px;
+      border-radius: 8px;
+      transition: background .12s;
+    }
+    .user-info:hover { background: #2a2a2a; }
+
+    .user-avatar-sm {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .user-details {
+      flex: 1;
+      overflow: hidden;
+    }
+    .user-name-sm {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .user-email-sm {
+      font-size: 11.5px;
+      color: #888;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .logout-btn {
+      width: 100%;
+      margin-top: 6px;
+      padding: 8px;
+      background: transparent;
+      color: #aaa;
+      border: 1px solid #3a3a3a;
+      border-radius: 8px;
+      font-size: 13px;
+      transition: background .12s, color .12s;
+    }
+    .logout-btn:hover { background: #2a2a2a; color: #fff; }
+
+    .auth-sidebar-btns { display: flex; flex-direction: column; gap: 6px; }
+
+    .auth-sidebar-btns button {
+      width: 100%;
+      padding: 9px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 500;
+      transition: opacity .12s;
+    }
+    .auth-sidebar-btns button:hover { opacity: .88; }
+
+    .btn-signin {
+      background: #fff;
+      color: #111;
+    }
+    .btn-signup {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* ─── Main area ─────────────────────────────────────────────────────────── */
+    #main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Mobile top bar */
+    #topbar {
+      display: none;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      background: #fff;
+      position: relative;
+      z-index: 5;
+    }
+
+    #menu-btn {
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 20px;
+      line-height: 1;
+      padding: 4px;
+      border-radius: 6px;
+    }
+    #menu-btn:hover { background: #f0f0f0; }
+
+    .topbar-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    /* Empty state */
+    #empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 40px 24px;
+      text-align: center;
+    }
+
+    .empty-logo {
+      width: 52px;
+      height: 52px;
+      background: #000;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+
+    .empty-title {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .empty-sub {
+      font-size: 15px;
+      color: var(--text-secondary);
+      max-width: 380px;
+      line-height: 1.5;
+    }
+
+    .suggestion-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      max-width: 520px;
+      width: 100%;
+      margin-top: 16px;
+    }
+
+    .suggestion-card {
+      background: #f7f7f8;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      text-align: left;
+      cursor: pointer;
+      transition: background .12s, border-color .12s;
+    }
+    .suggestion-card:hover { background: #efefef; border-color: #d0d0d0; }
+    .suggestion-card p { font-size: 14px; font-weight: 500; color: var(--text-primary); }
+    .suggestion-card span { font-size: 12.5px; color: var(--text-secondary); }
+
+    /* Messages */
+    #messages-container {
+      flex: 1;
+      overflow-y: auto;
+      display: none;
+      scroll-behavior: smooth;
+    }
+
+    #messages-container::-webkit-scrollbar { width: 6px; }
+    #messages-container::-webkit-scrollbar-thumb { background: #ddd; border-radius: 4px; }
+
+    .message {
+      padding: 22px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .message:last-child { border-bottom: none; }
+
+    .message-inner {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+
+    .msg-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .msg-avatar-user {
+      background: #7c3aed;
+      color: #fff;
+    }
+
+    .msg-avatar-assistant {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .message-user .message-inner { background: transparent; }
+    .message-assistant { background: #f7f7f8; }
+
+    .msg-content {
+      flex: 1;
+      min-width: 0;
+      font-size: 15px;
+      line-height: 1.65;
+      color: var(--text-primary);
+    }
+
+    .msg-content p { margin: 0 0 .7em; }
+    .msg-content p:last-child { margin-bottom: 0; }
+
+    .msg-content h1, .msg-content h2, .msg-content h3 {
+      font-weight: 600;
+      margin: 1em 0 .4em;
+      line-height: 1.3;
+    }
+    .msg-content h1 { font-size: 1.35em; }
+    .msg-content h2 { font-size: 1.18em; }
+    .msg-content h3 { font-size: 1.05em; }
+
+    .msg-content ul, .msg-content ol {
+      padding-left: 1.5em;
+      margin: .5em 0;
+    }
+    .msg-content li { margin: .25em 0; }
+
+    .msg-content code {
+      background: #f0f0f0;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: .88em;
+      font-family: 'SF Mono', 'Fira Code', Consolas, monospace;
+    }
+
+    .msg-content pre {
+      background: #1e1e1e;
+      border-radius: 8px;
+      margin: .8em 0;
+      overflow: hidden;
+    }
+    .msg-content pre code {
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      padding: 16px;
+      display: block;
+      font-size: 13.5px;
+      color: #d4d4d4;
+      overflow-x: auto;
+    }
+
+    .msg-content blockquote {
+      border-left: 3px solid var(--accent);
+      padding-left: 12px;
+      margin: .5em 0;
+      color: var(--text-secondary);
+    }
+
+    .msg-content table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: .6em 0;
+      font-size: 14px;
+    }
+    .msg-content th, .msg-content td {
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      text-align: left;
+    }
+    .msg-content th { background: #f7f7f8; font-weight: 600; }
+
+    .typing-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+      animation: blink 1.2s infinite;
+    }
+    @keyframes blink { 0%,100% { opacity:.2 } 50% { opacity:1 } }
+
+    /* Search indicator */
+    .search-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      padding: 4px 0 2px;
+      animation: fadeInOut 0.3s ease;
+    }
+    .search-indicator.fade-out {
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    @keyframes fadeInOut { from { opacity: 0; } to { opacity: 1; } }
+    .search-spinner {
+      width: 12px;
+      height: 12px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ─── Voice recording ───────────────────────────────────────────────────── */
+    #mic-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: transparent;
+      color: #888;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 6px 0 6px 8px;
+      flex-shrink: 0;
+      transition: color .12s, background .12s;
+      border: 1px solid transparent;
+    }
+    #mic-btn:hover { color: #333; background: #f0f0f0; }
+    #mic-btn.recording {
+      color: #e53e3e;
+      background: rgba(229,62,62,.1);
+      border-color: rgba(229,62,62,.3);
+      animation: pulse-red 1.2s infinite;
+    }
+    @keyframes pulse-red {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(229,62,62,.4); }
+      50%       { box-shadow: 0 0 0 6px rgba(229,62,62,0); }
+    }
+
+    /* ─── Image upload ───────────────────────────────────────────────────────── */
+    #img-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: transparent;
+      color: #888;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 6px 0 6px 4px;
+      flex-shrink: 0;
+      transition: color .12s, background .12s;
+    }
+    #img-btn:hover { color: #333; background: #f0f0f0; }
+
+    /* Image preview in input area */
+    #image-preview-wrap {
+      padding: 8px 16px 0;
+      display: none;
+    }
+    #image-preview-wrap img {
+      max-height: 80px;
+      max-width: 120px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      object-fit: cover;
+    }
+    #image-remove-btn {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #e53e3e;
+      color: #fff;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .image-preview-container {
+      position: relative;
+      display: inline-block;
+    }
+
+    /* Image in chat messages */
+    .msg-image {
+      max-width: 280px;
+      max-height: 200px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      object-fit: cover;
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    /* ─── Speaker button on assistant messages ───────────────────────────────── */
+    .msg-speaker-btn {
+      background: transparent;
+      color: #aaa;
+      border: none;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font-size: 14px;
+      margin-top: 6px;
+      transition: color .12s, background .12s;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .msg-speaker-btn:hover { color: #555; background: #f0f0f0; }
+    .msg-speaker-btn.playing { color: var(--accent); }
+
+    /* ─── Suggestion chips (follow-up) ──────────────────────────────────────── */
+    .suggestion-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      padding: 0;
+    }
+    .suggestion-chip {
+      background: #f7f7f8;
+      border: 1px solid #e0e0e0;
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 13px;
+      color: #333;
+      cursor: pointer;
+      transition: background .12s, border-color .12s;
+      white-space: nowrap;
+    }
+    .suggestion-chip:hover {
+      background: #eee;
+      border-color: #ccc;
+    }
+
+    /* Code block copy button */
+    .code-block-wrap {
+      position: relative;
+    }
+    .code-copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: #3a3a3a;
+      color: #ccc;
+      border: none;
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-size: 11px;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity .15s, background .12s;
+    }
+    .code-block-wrap:hover .code-copy-btn { opacity: 1; }
+    .code-copy-btn:hover { background: #555; color: #fff; }
+    .code-copy-btn.copied { background: var(--accent); color: #fff; }
+
+    /* ─── Input area ────────────────────────────────────────────────────────── */
+    #input-area {
+      padding: 16px 24px 20px;
+      background: #fff;
+    }
+
+    .input-wrapper {
+      max-width: 720px;
+      margin: 0 auto;
+      border: 1.5px solid #d0d0d0;
+      border-radius: 14px;
+      background: #fff;
+      display: flex;
+      align-items: flex-end;
+      gap: 0;
+      transition: border-color .15s, box-shadow .15s;
+      box-shadow: 0 2px 8px rgba(0,0,0,.06);
+    }
+    .input-wrapper:focus-within {
+      border-color: #aaa;
+      box-shadow: 0 2px 12px rgba(0,0,0,.1);
+    }
+
+    #message-input {
+      flex: 1;
+      resize: none;
+      border: none;
+      background: transparent;
+      padding: 14px 16px;
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--text-primary);
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    #message-input::placeholder { color: #aaa; }
+
+    #message-input::-webkit-scrollbar { width: 4px; }
+    #message-input::-webkit-scrollbar-thumb { background: #ddd; border-radius: 4px; }
+
+    #send-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: #111;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 6px 8px;
+      flex-shrink: 0;
+      transition: background .12s, opacity .12s;
+    }
+    #send-btn:hover { background: #333; }
+    #send-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+    .input-footer {
+      max-width: 720px;
+      margin: 8px auto 0;
+      text-align: center;
+      font-size: 12px;
+      color: #aaa;
+    }
+
+    /* ─── Auth Modal ────────────────────────────────────────────────────────── */
+    #auth-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.5);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 24px;
+    }
+    #auth-modal.hidden { display: none; }
+
+    .modal-card {
+      background: #fff;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 400px;
+      padding: 36px 32px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.18);
+      position: relative;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: transparent;
+      color: #999;
+      font-size: 20px;
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background .12s;
+    }
+    .modal-close:hover { background: #f0f0f0; color: #333; }
+
+    .modal-logo {
+      width: 44px;
+      height: 44px;
+      background: #000;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 22px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    .modal-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .modal-sub {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 24px;
+    }
+
+    .tab-switcher {
+      display: flex;
+      background: #f3f3f3;
+      border-radius: 9px;
+      padding: 3px;
+      gap: 3px;
+      margin-bottom: 24px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 8px;
+      border-radius: 7px;
+      background: transparent;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      transition: background .12s, color .12s;
+    }
+    .tab-btn.active {
+      background: #fff;
+      color: var(--text-primary);
+      box-shadow: 0 1px 4px rgba(0,0,0,.1);
+    }
+
+    .auth-form { display: flex; flex-direction: column; gap: 12px; }
+    .auth-form.hidden { display: none; }
+
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+
+    .form-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .form-input {
+      padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      font-size: 14.5px;
+      color: var(--text-primary);
+      background: #fff;
+      transition: border-color .15s;
+    }
+    .form-input:focus { border-color: #aaa; }
+    .form-input::placeholder { color: #c0c0c0; }
+
+    .form-error {
+      font-size: 13px;
+      color: #e53e3e;
+      min-height: 18px;
+    }
+
+    .form-submit {
+      padding: 12px;
+      background: #111;
+      color: #fff;
+      border-radius: 9px;
+      font-size: 14.5px;
+      font-weight: 600;
+      margin-top: 4px;
+      transition: background .12s, opacity .12s;
+    }
+    .form-submit:hover { background: #333; }
+    .form-submit:disabled { opacity: .5; cursor: not-allowed; }
+
+    .modal-switch-text {
+      text-align: center;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      margin-top: 14px;
+    }
+    .modal-switch-text a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .modal-switch-text a:hover { text-decoration: underline; }
+
+    /* ─── Google Sign-In button ─────────────────────────────────────────────── */
+    .or-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 16px 0 4px;
+      color: #aaa;
+      font-size: 12.5px;
+    }
+    .or-divider::before,
+    .or-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .google-signin-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 11px 14px;
+      background: #fff;
+      color: #3c4043;
+      border: 1.5px solid #dadce0;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 500;
+      font-family: var(--font);
+      cursor: pointer;
+      transition: background .12s, box-shadow .12s;
+      margin-top: 8px;
+    }
+    .google-signin-btn:hover {
+      background: #f8faff;
+      box-shadow: 0 1px 4px rgba(0,0,0,.12);
+    }
+    .google-signin-btn:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+    }
+    .google-signin-btn svg { flex-shrink: 0; }
+
+    /* ─── Sidebar overlay (mobile) ──────────────────────────────────────────── */
+    #sidebar-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.45);
+      z-index: 9;
+    }
+
+    /* ─── Responsive ────────────────────────────────────────────────────────── */
+    @media (max-width: 768px) {
+      #sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        transform: translateX(-100%);
+        z-index: 20;
+      }
+      #sidebar.open {
+        transform: translateX(0);
+        box-shadow: 4px 0 24px rgba(0,0,0,.3);
+      }
+      #topbar { display: flex; }
+      #main { height: 100vh; }
+
+      .suggestion-grid { grid-template-columns: 1fr; }
+
+      .message-inner { padding: 0 14px; gap: 10px; }
+
+      #input-area { padding: 12px 14px 16px; }
+
+      .modal-card { padding: 28px 22px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ─── Sidebar ─────────────────────────────────────────────────────────────── -->
+<aside id="sidebar">
+  <div class="sidebar-header">
+    <button id="new-chat-btn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      New chat
+    </button>
+  </div>
+
+  <div id="conversation-list-wrap" style="display:none">
+    <div class="sidebar-section-title">Conversations</div>
+    <div id="conversation-list"></div>
+  </div>
+
+  <div style="flex:1"></div>
+
+  <div class="sidebar-footer" id="sidebar-footer"></div>
+</aside>
+
+<div id="sidebar-overlay"></div>
+
+<!-- ─── Main ─────────────────────────────────────────────────────────────────── -->
+<main id="main">
+  <!-- Mobile top bar -->
+  <div id="topbar">
+    <button id="menu-btn" title="Toggle sidebar">&#9776;</button>
+    <span class="topbar-title">Ciribra AI</span>
+  </div>
+
+  <!-- Empty / welcome state -->
+  <div id="empty-state">
+    <h1 class="empty-title">How can I help you today?</h1>
+    <p class="empty-sub">Start a conversation below, or choose a suggestion.</p>
+    <div class="suggestion-grid" id="suggestion-grid">
+      <button class="suggestion-card" data-prompt="Explain quantum computing in simple terms">
+        <p>Explain quantum computing</p>
+        <span>in simple terms</span>
+      </button>
+      <button class="suggestion-card" data-prompt="Write a Python function to reverse a linked list with comments">
+        <p>Write a Python function</p>
+        <span>to reverse a linked list</span>
+      </button>
+      <button class="suggestion-card" data-prompt="What are the top 5 productivity tips for remote workers?">
+        <p>Top productivity tips</p>
+        <span>for remote workers</span>
+      </button>
+      <button class="suggestion-card" data-prompt="Draft a professional email declining a meeting politely">
+        <p>Draft a professional email</p>
+        <span>declining a meeting</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Messages -->
+  <div id="messages-container"></div>
+
+  <!-- Input -->
+  <div id="input-area">
+    <div class="input-wrapper" style="flex-direction:column; align-items:stretch; gap:0;">
+      <!-- Image preview row (hidden by default) -->
+      <div id="image-preview-wrap">
+        <div class="image-preview-container">
+          <img id="image-preview" src="" alt="Preview" />
+          <button id="image-remove-btn" title="Remove image" onclick="removeImage()">✕</button>
+        </div>
+      </div>
+      <!-- Input row -->
+      <div style="display:flex; align-items:flex-end;">
+        <textarea
+          id="message-input"
+          placeholder="Message Ciribra…"
+          rows="1"
+          maxlength="32000"
+        ></textarea>
+        <!-- Image upload button -->
+        <button id="img-btn" title="Attach image" onclick="triggerImageUpload()">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+          </svg>
+        </button>
+        <!-- Mic button -->
+        <button id="mic-btn" title="Voice input" onclick="toggleRecording()">
+          <svg id="mic-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+          </svg>
+        </button>
+        <!-- Send button -->
+        <button id="send-btn" title="Send">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <p class="input-footer">Ciribra can make mistakes. Consider checking important information.</p>
+  </div>
+  <!-- Hidden image file input -->
+  <input type="file" id="image-file-input" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none;" />
+</main>
+
+<!-- ─── Auth Modal ────────────────────────────────────────────────────────────── -->
+<div id="auth-modal" class="hidden">
+  <div class="modal-card">
+    <button class="modal-close" id="modal-close-btn" title="Close">&#x2715;</button>
+    <div class="modal-logo">C</div>
+    <h2 class="modal-title" id="modal-title">Welcome back</h2>
+    <p class="modal-sub" id="modal-sub">Sign in to save your conversations.</p>
+
+    <div class="tab-switcher">
+      <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">Sign in</button>
+      <button class="tab-btn" id="tab-signup" onclick="switchTab('signup')">Sign up</button>
+    </div>
+
+    <!-- Login form -->
+    <form class="auth-form" id="login-form">
+      <div class="form-group">
+        <label class="form-label" for="login-email">Email</label>
+        <input class="form-input" id="login-email" type="email" placeholder="you@example.com" required autocomplete="email" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="login-password">Password</label>
+        <input class="form-input" id="login-password" type="password" placeholder="••••••••" required autocomplete="current-password" />
+      </div>
+      <p class="form-error" id="login-error"></p>
+      <button class="form-submit" type="submit" id="login-submit">Sign in</button>
+      <div class="or-divider">or</div>
+      <button type="button" class="google-signin-btn" id="google-login-btn" onclick="handleGoogleSignIn()">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/><path fill="none" d="M0 0h48v48H0z"/></svg>
+        Continue with Google
+      </button>
+    </form>
+
+    <!-- Signup form -->
+    <form class="auth-form hidden" id="signup-form">
+      <div class="form-group">
+        <label class="form-label" for="signup-name">Name</label>
+        <input class="form-input" id="signup-name" type="text" placeholder="Your name" required autocomplete="name" maxlength="100" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="signup-email">Email</label>
+        <input class="form-input" id="signup-email" type="email" placeholder="you@example.com" required autocomplete="email" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="signup-password">Password</label>
+        <input class="form-input" id="signup-password" type="password" placeholder="Min. 8 characters" required autocomplete="new-password" minlength="8" />
+      </div>
+      <p class="form-error" id="signup-error"></p>
+      <button class="form-submit" type="submit" id="signup-submit">Create account</button>
+      <div class="or-divider">or</div>
+      <button type="button" class="google-signin-btn" id="google-signup-btn" onclick="handleGoogleSignIn()">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/><path fill="none" d="M0 0h48v48H0z"/></svg>
+        Sign up with Google
+      </button>
+    </form>
+
+    <p class="modal-switch-text" id="switch-text">
+      Don't have an account? <a onclick="switchTab('signup')">Sign up free</a>
+    </p>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ─── Config ──────────────────────────────────────────────────────────────────
+// Backend is proxied at /backend/ by nginx.
+// See .env.example for the nginx location block to add.
+const API_BASE = '/backend';
+
+// ─── Marked config ───────────────────────────────────────────────────────────
+marked.setOptions({ breaks: true, gfm: true });
+
+const renderer = new marked.Renderer();
+renderer.code = ({ text, lang }) => {
+  const language = lang && hljs.getLanguage(lang) ? lang : 'plaintext';
+  const highlighted = hljs.highlight(text, { language }).value;
+  // Store code in a map, referenced by a generated key
+  const key = 'code_' + Math.random().toString(36).slice(2);
+  codeBlockMap[key] = text;
+  return `<div class="code-block-wrap"><button class="code-copy-btn" data-codekey="${key}">Copy</button><pre><code class="hljs language-${language}">${highlighted}</code></pre></div>`;
+};
+marked.use({ renderer });
+
+// Map of code block key → original text (used for copy buttons)
+const codeBlockMap = {};
+
+function renderMarkdown(text) {
+  return DOMPurify.sanitize(marked.parse(text || ''), {
+    ADD_ATTR: ['data-codekey'],
+  });
+}
+
+// Attach copy button listeners after innerHTML is set
+function attachCodeCopyListeners(container) {
+  container.querySelectorAll('.code-copy-btn[data-codekey]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.getAttribute('data-codekey');
+      const code = codeBlockMap[key] || '';
+      navigator.clipboard.writeText(code).then(() => {
+        btn.textContent = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+      }).catch(() => {
+        btn.textContent = 'Failed';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+      });
+    });
+  });
+}
+
+// ─── State ───────────────────────────────────────────────────────────────────
+const state = {
+  user:                    null,
+  token:                   localStorage.getItem('ciribra_token'),
+  conversations:           [],
+  currentConversationId:   null,
+  messages:                [],  // local display buffer
+  isStreaming:             false,
+  // Voice recording
+  mediaRecorder:           null,
+  audioChunks:             [],
+  isRecording:             false,
+  // Image attachment
+  pendingImage:            null,  // base64 data URL
+  // Auto-play voice
+  autoPlayVoice:           false,
+};
+
+// ─── DOM shortcuts ───────────────────────────────────────────────────────────
+const $id = (id) => document.getElementById(id);
+
+// ─── API helper ──────────────────────────────────────────────────────────────
+async function apiFetch(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+  if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
+  const res = await fetch(API_BASE + path, { ...opts, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+async function init() {
+  if (state.token) {
+    try {
+      const data = await apiFetch('/auth/me');
+      state.user = data.user;
+      await loadConversations();
+    } catch {
+      // expired / invalid token
+      state.token = null;
+      localStorage.removeItem('ciribra_token');
+    }
+  }
+  renderSidebarFooter();
+  renderConversationList();
+}
+
+// ─── Auth ─────────────────────────────────────────────────────────────────────
+async function login(email, password) {
+  const data = await apiFetch('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+  _applyAuthResult(data);
+}
+
+async function signup(email, password, display_name) {
+  const data = await apiFetch('/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify({ email, password, display_name }),
+  });
+  _applyAuthResult(data);
+}
+
+async function _applyAuthResult({ token, user }) {
+  state.token = token;
+  state.user  = user;
+  localStorage.setItem('ciribra_token', token);
+  hideAuthModal();
+  await loadConversations();
+  renderSidebarFooter();
+  renderConversationList();
+}
+
+function logout() {
+  state.token                  = null;
+  state.user                   = null;
+  state.conversations          = [];
+  state.currentConversationId  = null;
+  state.messages               = [];
+  localStorage.removeItem('ciribra_token');
+  renderSidebarFooter();
+  renderConversationList();
+  showEmptyState();
+}
+
+// ─── Conversations ────────────────────────────────────────────────────────────
+async function loadConversations() {
+  if (!state.token) return;
+  const data = await apiFetch('/conversations');
+  state.conversations = data.conversations;
+}
+
+async function selectConversation(id) {
+  if (state.isStreaming) return;
+  state.currentConversationId = id;
+
+  try {
+    const data = await apiFetch(`/conversations/${id}`);
+    state.messages = data.messages;
+    renderMessages();
+    hideEmptyState();
+    renderConversationList();
+  } catch (err) {
+    alert('Failed to load conversation: ' + err.message);
+  }
+
+  if (window.innerWidth <= 768) closeSidebar();
+}
+
+async function startNewChat() {
+  if (state.isStreaming) return;
+  state.currentConversationId = null;
+  state.messages              = [];
+  renderConversationList();
+  showEmptyState();
+  if (window.innerWidth <= 768) closeSidebar();
+}
+
+async function deleteConversation(id, e) {
+  e.stopPropagation();
+  if (!confirm('Delete this conversation?')) return;
+  try {
+    await apiFetch(`/conversations/${id}`, { method: 'DELETE' });
+    state.conversations = state.conversations.filter(c => c.id !== id);
+    if (state.currentConversationId === id) {
+      state.currentConversationId = null;
+      state.messages              = [];
+      showEmptyState();
+    }
+    renderConversationList();
+  } catch (err) {
+    alert('Could not delete: ' + err.message);
+  }
+}
+
+async function renameConversation(id, e) {
+  e.stopPropagation();
+  const conv = state.conversations.find(c => c.id === id);
+  if (!conv) return;
+  const title = prompt('Rename conversation:', conv.title);
+  if (!title || title.trim() === conv.title) return;
+  try {
+    const data = await apiFetch(`/conversations/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ title: title.trim() }),
+    });
+    conv.title = data.conversation.title;
+    renderConversationList();
+  } catch (err) {
+    alert('Could not rename: ' + err.message);
+  }
+}
+
+// ─── Chat / Streaming ─────────────────────────────────────────────────────────
+async function sendMessage(content, imageDataUrl) {
+  content = (content || '').trim();
+  const image = imageDataUrl || state.pendingImage || null;
+
+  if (!content && !image) return;
+  if (state.isStreaming) return;
+
+  // Clear suggestions on any new message
+  clearSuggestionChips();
+
+  state.isStreaming = true;
+  setSendBtnState(true);
+  hideEmptyState();
+
+  // Clear pending image
+  if (state.pendingImage) removeImage();
+
+  // Optimistically add user message to display
+  state.messages.push({ role: 'user', content: content || '[image]', _image: image });
+
+  // Placeholder for streaming assistant reply
+  const aMsg = { role: 'assistant', content: '', _streaming: true };
+  state.messages.push(aMsg);
+  renderMessages();
+  scrollBottom();
+
+  try {
+    let url, body;
+    const headers = { 'Content-Type': 'application/json' };
+
+    if (state.token) {
+      // Create conversation on first message
+      if (!state.currentConversationId) {
+        const d = await apiFetch('/conversations', {
+          method: 'POST',
+          body: JSON.stringify({ title: 'New Chat' }),
+        });
+        state.conversations.unshift(d.conversation);
+        state.currentConversationId = d.conversation.id;
+        renderConversationList();
+      }
+      headers['Authorization'] = `Bearer ${state.token}`;
+      url  = `${API_BASE}/conversations/${state.currentConversationId}/chat`;
+      body = JSON.stringify({ content, image });
+    } else {
+      // Anonymous: send full local message history (no image for anonymous)
+      url  = `${API_BASE}/chat/anonymous`;
+      body = JSON.stringify({
+        messages: state.messages.slice(0, -1).map(m => ({ role: m.role, content: m.content })),
+      });
+    }
+
+    const res = await fetch(url, { method: 'POST', headers, body });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Server error ${res.status}`);
+    }
+
+    const reader  = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    let searchIndicatorEl = null;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop() ?? '';
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const rawPayload = line.slice(6);
+        const payload = rawPayload.trim();
+        if (payload === '[DONE]') continue;
+
+        // Search event — show indicator
+        if (payload === '[SEARCHING]') {
+          searchIndicatorEl = showSearchIndicator(aMsg);
+          continue;
+        }
+
+        // Title event
+        if (payload.startsWith('[TITLE]')) {
+          try {
+            const titleData = JSON.parse(payload.slice(7));
+            if (titleData.title && titleData.conversationId) {
+              const conv = state.conversations.find(c => c.id === titleData.conversationId);
+              if (conv) {
+                conv.title = titleData.title;
+                renderConversationList();
+              }
+            }
+          } catch {}
+          continue;
+        }
+
+        // Suggestions event
+        if (payload.startsWith('[SUGGESTIONS]')) {
+          try {
+            const suggsData = JSON.parse(payload.slice(13));
+            if (Array.isArray(suggsData.suggestions)) {
+              aMsg._suggestions = suggsData.suggestions;
+            }
+          } catch {}
+          continue;
+        }
+
+        try {
+          const parsed = JSON.parse(payload);
+          const chunk  = parsed.choices?.[0]?.delta?.content ?? '';
+          if (chunk) {
+            // On first real content, fade out the search indicator
+            if (searchIndicatorEl && chunk.trim()) {
+              hideSearchIndicator(searchIndicatorEl);
+              searchIndicatorEl = null;
+            }
+            aMsg.content += chunk;
+            updateStreamingMessage(aMsg.content);
+          }
+        } catch { /* skip bad chunk */ }
+      }
+    }
+
+    // Ensure indicator is gone
+    if (searchIndicatorEl) { hideSearchIndicator(searchIndicatorEl); searchIndicatorEl = null; }
+
+    aMsg._streaming = false;
+
+    // Auto-play TTS if voice mode was used
+    if (state.autoPlayVoice && aMsg.content && state.token) {
+      state.autoPlayVoice = false;
+      playTTS(aMsg.content);
+    }
+
+    // Refresh conversation list if no title event came (e.g. not first message)
+    if (state.token && !state.conversations.find(c => c.id === state.currentConversationId && c.title !== 'New Chat')) {
+      await loadConversations();
+      renderConversationList();
+    }
+
+  } catch (err) {
+    aMsg.content   = `⚠ Error: ${err.message}`;
+    aMsg._streaming = false;
+  }
+
+  state.isStreaming = false;
+  setSendBtnState(false);
+  renderMessages();
+  scrollBottom();
+}
+
+// ─── Render ───────────────────────────────────────────────────────────────────
+function renderMessages() {
+  const container = $id('messages-container');
+  container.innerHTML = '';
+
+  for (const msg of state.messages) {
+    const row    = document.createElement('div');
+    row.className = `message message-${msg.role}`;
+
+    const inner  = document.createElement('div');
+    inner.className = 'message-inner';
+
+    const avatar = document.createElement('div');
+    avatar.className = `msg-avatar msg-avatar-${msg.role}`;
+
+    if (msg.role === 'user') {
+      avatar.textContent = state.user ? initials(state.user.display_name) : 'U';
+      avatar.style.background = '#7c3aed';
+    } else {
+      avatar.textContent = 'C';
+    }
+
+    const content      = document.createElement('div');
+    content.className  = 'msg-content';
+
+    if (msg.role === 'assistant') {
+      if (msg._streaming && !msg.content) {
+        content.innerHTML = '<span class="typing-dot"></span>';
+      } else {
+        content.innerHTML = renderMarkdown(msg.content);
+        attachCodeCopyListeners(content);
+
+        // Add speaker button for TTS replay
+        if (msg.content && state.token) {
+          const speakerBtn = document.createElement('button');
+          speakerBtn.className = 'msg-speaker-btn';
+          speakerBtn.title = 'Read aloud';
+          speakerBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg> Listen`;
+          speakerBtn.onclick = () => playTTS(msg.content, speakerBtn);
+          content.appendChild(speakerBtn);
+        }
+
+        // Add suggestion chips if present and not streaming
+        if (!msg._streaming && msg._suggestions && msg._suggestions.length > 0) {
+          const chipsWrap = document.createElement('div');
+          chipsWrap.className = 'suggestion-chips';
+          chipsWrap.id = 'suggestion-chips-latest';
+          for (const sugg of msg._suggestions) {
+            const chip = document.createElement('button');
+            chip.className = 'suggestion-chip';
+            chip.textContent = sugg;
+            chip.onclick = () => {
+              clearSuggestionChips();
+              const inp = $id('message-input');
+              inp.value = sugg;
+              autoResize(inp);
+              inp.focus();
+            };
+            chipsWrap.appendChild(chip);
+          }
+          content.appendChild(chipsWrap);
+        }
+      }
+    } else {
+      // User message — show image if present
+      if (msg._image) {
+        const img = document.createElement('img');
+        img.src = msg._image;
+        img.className = 'msg-image';
+        img.alt = 'Uploaded image';
+        content.appendChild(img);
+      }
+      if (msg.content && msg.content !== '[image]') {
+        const textNode = document.createElement('p');
+        textNode.textContent = msg.content;
+        content.appendChild(textNode);
+      }
+    }
+
+    inner.appendChild(avatar);
+    inner.appendChild(content);
+    row.appendChild(inner);
+    container.appendChild(row);
+  }
+
+  scrollBottom();
+}
+
+function clearSuggestionChips() {
+  const existing = document.getElementById('suggestion-chips-latest');
+  if (existing) existing.remove();
+  // Also clear from state
+  const lastAssist = [...state.messages].reverse().find(m => m.role === 'assistant');
+  if (lastAssist) delete lastAssist._suggestions;
+}
+
+// Show a "Searching the web..." indicator in the last assistant message bubble
+function showSearchIndicator(aMsg) {
+  // Make sure the message row exists (renderMessages was called before)
+  const rows = document.querySelectorAll('.message-assistant');
+  const last = rows[rows.length - 1];
+  if (!last) return null;
+  const c = last.querySelector('.msg-content');
+  if (!c) return null;
+
+  const el = document.createElement('div');
+  el.className = 'search-indicator';
+  el.innerHTML = '<div class="search-spinner"></div><span>🔍 Searching the web…</span>';
+  c.innerHTML = '';
+  c.appendChild(el);
+  scrollBottom();
+  return el;
+}
+
+function hideSearchIndicator(el) {
+  if (!el) return;
+  el.classList.add('fade-out');
+  setTimeout(() => { try { el.remove(); } catch {} }, 400);
+}
+
+// Efficiently update only the last assistant message during streaming
+// Buffer incomplete code blocks to avoid rendering broken markdown
+function updateStreamingMessage(text) {
+  const rows = document.querySelectorAll('.message-assistant');
+  const last = rows[rows.length - 1];
+  if (!last) return;
+  const c = last.querySelector('.msg-content');
+  if (!c) return;
+
+  // Check if there's an unclosed code block — if so, close it temporarily for rendering
+  const codeBlockCount = (text.match(/```/g) || []).length;
+  const displayText = codeBlockCount % 2 !== 0 ? text + '\n```' : text;
+
+  c.innerHTML = renderMarkdown(displayText);
+  attachCodeCopyListeners(c);
+  scrollBottom();
+}
+
+function renderConversationList() {
+  const wrap = $id('conversation-list-wrap');
+  const list = $id('conversation-list');
+
+  if (!state.token || state.conversations.length === 0) {
+    wrap.style.display = 'none';
+    list.innerHTML     = '';
+    return;
+  }
+
+  wrap.style.display = 'block';
+  list.innerHTML     = '';
+
+  for (const conv of state.conversations) {
+    const item = document.createElement('div');
+    item.className = 'conv-item' + (conv.id === state.currentConversationId ? ' active' : '');
+    item.onclick   = () => selectConversation(conv.id);
+
+    const title = document.createElement('span');
+    title.className   = 'conv-title';
+    title.textContent = conv.title || 'Untitled';
+
+    const actions = document.createElement('div');
+    actions.className = 'conv-actions';
+
+    const renBtn = document.createElement('button');
+    renBtn.title     = 'Rename';
+    renBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`;
+    renBtn.onclick   = (e) => renameConversation(conv.id, e);
+
+    const delBtn = document.createElement('button');
+    delBtn.title     = 'Delete';
+    delBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
+    delBtn.onclick   = (e) => deleteConversation(conv.id, e);
+
+    actions.appendChild(renBtn);
+    actions.appendChild(delBtn);
+    item.appendChild(title);
+    item.appendChild(actions);
+    list.appendChild(item);
+  }
+}
+
+function renderSidebarFooter() {
+  const footer = $id('sidebar-footer');
+
+  if (state.user) {
+    footer.innerHTML = `
+      <div class="user-info">
+        <div class="user-avatar-sm">${initials(state.user.display_name)}</div>
+        <div class="user-details">
+          <div class="user-name-sm">${esc(state.user.display_name)}</div>
+          <div class="user-email-sm">${esc(state.user.email)}</div>
+        </div>
+      </div>
+      <button class="logout-btn" onclick="logout()">Sign out</button>
+    `;
+  } else {
+    footer.innerHTML = `
+      <div class="auth-sidebar-btns">
+        <button class="btn-signin" onclick="showAuthModal('login')">Sign in</button>
+        <button class="btn-signup" onclick="showAuthModal('signup')">Sign up free</button>
+      </div>
+    `;
+  }
+}
+
+// ─── Auth Modal ───────────────────────────────────────────────────────────────
+function showAuthModal(tab = 'login') {
+  $id('auth-modal').classList.remove('hidden');
+  switchTab(tab);
+  // clear errors
+  $id('login-error').textContent  = '';
+  $id('signup-error').textContent = '';
+}
+
+function hideAuthModal() {
+  $id('auth-modal').classList.add('hidden');
+}
+
+function switchTab(tab) {
+  const isLogin = tab === 'login';
+  $id('tab-login').classList.toggle('active',  isLogin);
+  $id('tab-signup').classList.toggle('active', !isLogin);
+  $id('login-form').classList.toggle('hidden',  !isLogin);
+  $id('signup-form').classList.toggle('hidden',  isLogin);
+  $id('modal-title').textContent = isLogin ? 'Welcome back' : 'Create account';
+  $id('modal-sub').textContent   = isLogin
+    ? 'Sign in to save your conversations.'
+    : 'Free account, no credit card required.';
+  $id('switch-text').innerHTML = isLogin
+    ? `Don't have an account? <a onclick="switchTab('signup')">Sign up free</a>`
+    : `Already have an account? <a onclick="switchTab('login')">Sign in</a>`;
+}
+
+// ─── Misc UI helpers ──────────────────────────────────────────────────────────
+function showEmptyState() {
+  $id('empty-state').style.display        = 'flex';
+  $id('messages-container').style.display = 'none';
+}
+
+function hideEmptyState() {
+  $id('empty-state').style.display        = 'none';
+  $id('messages-container').style.display = 'block';
+}
+
+function scrollBottom() {
+  const c = $id('messages-container');
+  c.scrollTop = c.scrollHeight;
+}
+
+function setSendBtnState(streaming) {
+  const btn = $id('send-btn');
+  btn.disabled = streaming;
+  btn.innerHTML = streaming
+    ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`
+    : `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`;
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 200) + 'px';
+}
+
+function initials(name) {
+  return (name || '?').split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 2);
+}
+
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+// ─── Voice Recording ─────────────────────────────────────────────────────────
+async function toggleRecording() {
+  if (!state.token) {
+    showAuthModal('login');
+    return;
+  }
+
+  if (state.isRecording) {
+    // Stop recording
+    if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+      state.mediaRecorder.stop();
+    }
+    return;
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    state.audioChunks = [];
+    state.isRecording = true;
+
+    const micBtn = $id('mic-btn');
+    micBtn.classList.add('recording');
+    micBtn.title = 'Stop recording';
+
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : MediaRecorder.isTypeSupported('audio/webm')
+      ? 'audio/webm'
+      : 'audio/ogg';
+
+    state.mediaRecorder = new MediaRecorder(stream, { mimeType });
+
+    state.mediaRecorder.ondataavailable = (e) => {
+      if (e.data.size > 0) state.audioChunks.push(e.data);
+    };
+
+    state.mediaRecorder.onstop = async () => {
+      // Stop all tracks
+      stream.getTracks().forEach(t => t.stop());
+
+      state.isRecording = false;
+      micBtn.classList.remove('recording');
+      micBtn.title = 'Voice input';
+
+      const blob = new Blob(state.audioChunks, { type: mimeType });
+      state.audioChunks = [];
+
+      if (blob.size < 1000) {
+        console.warn('[voice] Recording too short, ignoring');
+        return;
+      }
+
+      // Show loading indicator in input
+      const inp = $id('message-input');
+      const prevPlaceholder = inp.placeholder;
+      inp.placeholder = '🎙 Transcribing…';
+      inp.disabled = true;
+
+      try {
+        const formData = new FormData();
+        formData.append('audio', blob, 'recording.webm');
+
+        const transcRes = await fetch(`${API_BASE}/api/voice/transcribe`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${state.token}` },
+          body: formData,
+        });
+
+        if (!transcRes.ok) throw new Error('Transcription failed');
+        const { text } = await transcRes.json();
+
+        if (text && text.trim()) {
+          inp.value = text.trim();
+          autoResize(inp);
+          inp.placeholder = prevPlaceholder;
+          inp.disabled = false;
+
+          // Auto-send and flag for TTS auto-play
+          state.autoPlayVoice = true;
+          const val = inp.value.trim();
+          inp.value = '';
+          autoResize(inp);
+          sendMessage(val);
+        } else {
+          inp.placeholder = prevPlaceholder;
+          inp.disabled = false;
+        }
+      } catch (err) {
+        console.error('[voice] transcription error:', err);
+        inp.placeholder = prevPlaceholder;
+        inp.disabled = false;
+        alert('Transcription failed: ' + err.message);
+      }
+    };
+
+    state.mediaRecorder.start();
+  } catch (err) {
+    state.isRecording = false;
+    console.error('[voice] mic error:', err);
+    alert('Microphone access denied or not available.');
+  }
+}
+
+// ─── TTS Playback ─────────────────────────────────────────────────────────────
+let currentAudio = null;
+
+async function playTTS(text, btnEl) {
+  if (!state.token) return;
+
+  // Stop any currently playing audio
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio = null;
+    if (btnEl) { btnEl.classList.remove('playing'); return; }
+  }
+
+  // Trim to reasonable length
+  const trimmed = text.slice(0, 2000);
+
+  try {
+    const res = await fetch(`${API_BASE}/api/voice/tts`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${state.token}`,
+      },
+      body: JSON.stringify({ text: trimmed }),
+    });
+
+    if (!res.ok) throw new Error('TTS failed');
+
+    const audioBlob = await res.blob();
+    const audioUrl  = URL.createObjectURL(audioBlob);
+    const audio     = new Audio(audioUrl);
+    currentAudio    = audio;
+
+    if (btnEl) btnEl.classList.add('playing');
+
+    audio.onended = () => {
+      currentAudio = null;
+      URL.revokeObjectURL(audioUrl);
+      if (btnEl) btnEl.classList.remove('playing');
+    };
+
+    audio.onerror = () => {
+      currentAudio = null;
+      URL.revokeObjectURL(audioUrl);
+      if (btnEl) btnEl.classList.remove('playing');
+    };
+
+    audio.play();
+  } catch (err) {
+    console.error('[tts] error:', err);
+    if (btnEl) btnEl.classList.remove('playing');
+  }
+}
+
+// ─── Image Upload ─────────────────────────────────────────────────────────────
+function triggerImageUpload() {
+  $id('image-file-input').click();
+}
+
+function removeImage() {
+  state.pendingImage = null;
+  const wrap = $id('image-preview-wrap');
+  wrap.style.display = 'none';
+  const preview = $id('image-preview');
+  preview.src = '';
+  $id('image-file-input').value = '';
+}
+
+// ─── Sidebar (mobile) ─────────────────────────────────────────────────────────
+function openSidebar() {
+  $id('sidebar').classList.add('open');
+  $id('sidebar-overlay').style.display = 'block';
+}
+
+function closeSidebar() {
+  $id('sidebar').classList.remove('open');
+  $id('sidebar-overlay').style.display = 'none';
+}
+
+// ─── Event bindings ───────────────────────────────────────────────────────────
+$id('new-chat-btn').addEventListener('click', startNewChat);
+$id('menu-btn').addEventListener('click', openSidebar);
+$id('sidebar-overlay').addEventListener('click', closeSidebar);
+$id('modal-close-btn').addEventListener('click', hideAuthModal);
+
+// Image file input handler
+$id('image-file-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  // Validate size (5MB max)
+  if (file.size > 5 * 1024 * 1024) {
+    alert('Image must be smaller than 5MB');
+    e.target.value = '';
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    state.pendingImage = ev.target.result; // base64 data URL
+    const preview = $id('image-preview');
+    preview.src = state.pendingImage;
+    $id('image-preview-wrap').style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+});
+
+// Close modal on backdrop click
+$id('auth-modal').addEventListener('click', (e) => {
+  if (e.target === $id('auth-modal')) hideAuthModal();
+});
+
+// Message input – Enter to send, Shift+Enter for newline
+const msgInput = $id('message-input');
+msgInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    const val = msgInput.value.trim();
+    if ((val || state.pendingImage) && !state.isStreaming) {
+      msgInput.value = '';
+      autoResize(msgInput);
+      sendMessage(val);
+    }
+  }
+});
+msgInput.addEventListener('input', () => autoResize(msgInput));
+
+$id('send-btn').addEventListener('click', () => {
+  const val = msgInput.value.trim();
+  if ((val || state.pendingImage) && !state.isStreaming) {
+    msgInput.value = '';
+    autoResize(msgInput);
+    sendMessage(val);
+  }
+});
+
+// Suggestion cards
+document.querySelectorAll('.suggestion-card').forEach(card => {
+  card.addEventListener('click', () => {
+    const prompt = card.dataset.prompt;
+    if (prompt) sendMessage(prompt);
+  });
+});
+
+// Login form
+$id('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $id('login-submit');
+  btn.disabled = true;
+  btn.textContent = 'Signing in…';
+  $id('login-error').textContent = '';
+  try {
+    await login($id('login-email').value, $id('login-password').value);
+  } catch (err) {
+    $id('login-error').textContent = err.message;
+  } finally {
+    btn.disabled    = false;
+    btn.textContent = 'Sign in';
+  }
+});
+
+// Signup form
+$id('signup-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $id('signup-submit');
+  btn.disabled = true;
+  btn.textContent = 'Creating account…';
+  $id('signup-error').textContent = '';
+  try {
+    await signup(
+      $id('signup-email').value,
+      $id('signup-password').value,
+      $id('signup-name').value,
+    );
+  } catch (err) {
+    $id('signup-error').textContent = err.message;
+  } finally {
+    btn.disabled    = false;
+    btn.textContent = 'Create account';
+  }
+});
+
+// ─── Google Sign-In ───────────────────────────────────────────────────────────
+const GOOGLE_CLIENT_ID = '194999206493-b8tso8gmp2k8ir4bjuf4c83m1sm8grlc.apps.googleusercontent.com';
+    // Handle Google OAuth redirect
+    (async function handleOAuthRedirect() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      if (code) {
+        // Clean URL
+        window.history.replaceState({}, '', '/');
+        try {
+          console.log('[Google Auth] Exchanging code:', code.substring(0, 20) + '...');
+          const res = await fetch('/backend/auth/google-code', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code })
+          });
+          const data = await res.json();
+          console.log('[Google Auth] Response:', JSON.stringify(data));
+          if (data.token) {
+            console.log('[Google Auth] Success! Applying auth result');
+            _applyAuthResult(data);
+          } else {
+            console.error('[Google Auth] Failed:', data.error);
+            alert('Google Sign-In failed: ' + (data.error || 'Unknown error'));
+          }
+        } catch (e) {
+          console.error('Google auth error:', e);
+        }
+      }
+    })();
+
+
+// Initialize GSI once the library is loaded
+function initGoogleSignIn() {
+  if (typeof google === 'undefined' || !google.accounts) return;
+  google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID,
+    callback:  handleGoogleCredentialResponse,
+    auto_select: false,
+    cancel_on_tap_outside: true,
+  });
+}
+
+// Called when GSI library fires the credential callback
+async function handleGoogleCredentialResponse(response) {
+  const credential = response.credential;
+  await _sendGoogleCredential(credential);
+}
+
+// Manual trigger from our custom button — prompts the account picker
+function handleGoogleSignIn() {
+  // Direct OAuth2 popup flow - more reliable than GSI FedCM
+  const redirectUri = window.location.origin;
+  const scope = 'openid email profile';
+  const authUrl = 'https://accounts.google.com/o/oauth2/v2/auth' +
+    '?client_id=' + encodeURIComponent(GOOGLE_CLIENT_ID) +
+    '&redirect_uri=' + encodeURIComponent(redirectUri) +
+    '&response_type=code' +
+    '&scope=' + encodeURIComponent(scope) +
+    '&prompt=select_account';
+  window.location.href = authUrl;
+}
+
+function _triggerGooglePopup() {
+  // Create a hidden container and render a GSI button, then click it programmatically
+  const tmp = document.createElement('div');
+  tmp.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;';
+  document.body.appendChild(tmp);
+  google.accounts.id.renderButton(tmp, {
+    type: 'standard',
+    size: 'large',
+    text: 'signin_with',
+    shape: 'rectangular',
+    theme: 'outline',
+  });
+  // A small delay is needed for the button to be injected
+  setTimeout(() => {
+    const btn = tmp.querySelector('[role="button"]') || tmp.querySelector('div[tabindex]');
+    if (btn) btn.click();
+    setTimeout(() => document.body.removeChild(tmp), 5000);
+  }, 100);
+}
+
+async function _sendGoogleCredential(credential) {
+  // Disable both Google buttons while processing
+  const btns = ['google-login-btn', 'google-signup-btn'].map(id => $id(id)).filter(Boolean);
+  btns.forEach(b => { b.disabled = true; b.textContent = 'Signing in…'; });
+
+  try {
+    const data = await apiFetch('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+    await _applyAuthResult(data);
+  } catch (err) {
+    // Show error on whichever form tab is active
+    const loginErr  = $id('login-error');
+    const signupErr = $id('signup-error');
+    const msg = err.message || 'Google sign-in failed';
+    if (!$id('login-form').classList.contains('hidden'))  loginErr.textContent  = msg;
+    else signupErr.textContent = msg;
+  } finally {
+    btns.forEach(b => {
+      b.disabled = false;
+      b.innerHTML = `<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/><path fill="none" d="M0 0h48v48H0z"/></svg> Continue with Google`;
+    });
+  }
+}
+
+// Run GSI init after the library loads (it's async/defer)
+window.addEventListener('load', () => {
+  // Retry in case the GSI script loads after window.load
+  const tryInit = () => {
+    if (typeof google !== 'undefined' && google.accounts) {
+      initGoogleSignIn();
+    } else {
+      setTimeout(tryInit, 300);
+    }
+  };
+  tryInit();
+});
+
+// ─── Boot ─────────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
